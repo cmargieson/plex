@@ -69,6 +69,7 @@ services:
       - 9696:9696 # prowlarr
       - 7878:7878 # radarr
       - 8989:8989 # sonarr
+      - 8789:8789 # chaptarr
       - 8080:8080 # sabnzbd
       - 8282:8282 # configarr
       - 5030:5030 # slskd UI
@@ -143,6 +144,17 @@ services:
       <<: *common-env
     volumes:
       - ${PLEX_ROOT}/appdata/sonarr:/config
+      - *volume-data
+
+  chaptarr:
+    <<: *behind-gluetun
+    image: chaptarr/chaptarr:latest
+    container_name: chaptarr
+    environment:
+      <<: *common-env
+      UMASK: "002"
+    volumes:
+      - ${PLEX_ROOT}/appdata/chaptarr:/config
       - *volume-data
 
   sabnzbd:
