@@ -1,7 +1,7 @@
 # Plex + *arr stack. Start: docker compose up -d
+# Requires PLEX_ROOT set (e.g. in .env) and credentials in .secrets/*.env.
 # VPN services share Gluetun's network; Plex uses host networking.
 
-# Reusable snippets (Compose ignores x-* keys as services)
 x-timezone: &timezone
   TZ: Australia/Melbourne
 
@@ -19,12 +19,10 @@ x-behind-gluetun: &behind-gluetun
       condition: service_healthy
   restart: unless-stopped
 
-# Shared data volume mount used by most services
-x-volume-data: &volume-data
-  "${PLEX_ROOT}/data:/data"
+x-volume-data: &volume-data "${PLEX_ROOT}/data:/data"
 
 services:
-  # --- Host network (reach each other on localhost) ---
+  # --- Host network ---
 
   plex:
     image: lscr.io/linuxserver/plex:1.43.2
@@ -34,11 +32,11 @@ services:
       <<: *common-env
       VERSION: docker
     volumes:
-      - ${PLEX_ROOT}/appdata/plex:/config
+      - "${PLEX_ROOT}/appdata/plex:/config"
       - *volume-data
     restart: unless-stopped
 
-  # --- VPN gateway (UIs for VPN services are published here) ---
+  # --- VPN gateway (published ports for all VPN-routed services live here) ---
 
   gluetun:
     image: qmcgaw/gluetun:v3.41.1
@@ -51,30 +49,27 @@ services:
     environment:
       <<: *timezone
       VPN_SERVICE_PROVIDER: privado
-      # Startup healthcheck is a 6s TCP+TLS dial. Hostnames need DNS first;
-      # DoT (853) is often blocked/slow on Privado, so the check times out
-      # and Gluetun reconnects in a loop. Dial IPs; use DNS-over-HTTPS on 443.
+      # Privado DoT (853) can time out and trigger reconnect loops; dial IPs + DoH.
       HEALTH_TARGET_ADDRESSES: "1.1.1.1:443,8.8.8.8:443"
       DNS_UPSTREAM_RESOLVER_TYPE: doh
       DNS_UPSTREAM_RESOLVERS: cloudflare
-      # Privado country metadata is incomplete; these are valid filters.
       SERVER_COUNTRIES: Netherlands,United States
     env_file:
       - .secrets/gluetun.env
     volumes:
-      - ${PLEX_ROOT}/appdata/gluetun:/gluetun
+      - "${PLEX_ROOT}/appdata/gluetun:/gluetun"
     ports:
-      - 6767:6767 # bazarr
-      - 8686:8686 # lidarr
-      - 9696:9696 # prowlarr
-      - 7878:7878 # radarr
-      - 8989:8989 # sonarr
-      - 8789:8789 # chaptarr
-      - 8080:8080 # sabnzbd
-      - 8282:8282 # configarr
-      - 5030:5030 # slskd UI
-      - 5031:5031 # slskd HTTPS
-      - 50300:50300 # Soulseek P2P
+      - "6767:6767"   # bazarr
+      - "7878:7878"   # radarr
+      - "8080:8080"   # sabnzbd
+      - "8282:8282"   # configarr
+      - "8686:8686"   # lidarr
+      - "8789:8789"   # chaptarr
+      - "8989:8989"   # sonarr
+      - "9696:9696"   # prowlarr
+      - "5030:5030"   # slskd UI
+      - "5031:5031"   # slskd HTTPS
+      - "50300:50300" # Soulseek P2P
     healthcheck:
       test: ["CMD", "/gluetun-entrypoint", "healthcheck"]
       interval: 10s
@@ -92,10 +87,10 @@ services:
     environment:
       <<: *common-env
     volumes:
-      - ${PLEX_ROOT}/appdata/configarr/config:/app/config
-      - ${PLEX_ROOT}/appdata/configarr/repos:/app/repos
-      - ${PLEX_ROOT}/appdata/configarr/cfs:/app/cfs
-      - ${PLEX_ROOT}/appdata/configarr/templates:/app/templates
+      - "${PLEX_ROOT}/appdata/configarr/config:/app/config"
+      - "${PLEX_ROOT}/appdata/configarr/repos:/app/repos"
+      - "${PLEX_ROOT}/appdata/configarr/cfs:/app/cfs"
+      - "${PLEX_ROOT}/appdata/configarr/templates:/app/templates"
 
   bazarr:
     <<: *behind-gluetun
@@ -104,7 +99,7 @@ services:
     environment:
       <<: *common-env
     volumes:
-      - ${PLEX_ROOT}/appdata/bazarr:/config
+      - "${PLEX_ROOT}/appdata/bazarr:/config"
       - *volume-data
 
   lidarr:
@@ -114,7 +109,7 @@ services:
     environment:
       <<: *common-env
     volumes:
-      - ${PLEX_ROOT}/appdata/lidarr:/config
+      - "${PLEX_ROOT}/appdata/lidarr:/config"
       - *volume-data
 
   prowlarr:
@@ -124,7 +119,7 @@ services:
     environment:
       <<: *common-env
     volumes:
-      - ${PLEX_ROOT}/appdata/prowlarr:/config
+      - "${PLEX_ROOT}/appdata/prowlarr:/config"
 
   radarr:
     <<: *behind-gluetun
@@ -133,7 +128,7 @@ services:
     environment:
       <<: *common-env
     volumes:
-      - ${PLEX_ROOT}/appdata/radarr:/config
+      - "${PLEX_ROOT}/appdata/radarr:/config"
       - *volume-data
 
   sonarr:
@@ -143,7 +138,7 @@ services:
     environment:
       <<: *common-env
     volumes:
-      - ${PLEX_ROOT}/appdata/sonarr:/config
+      - "${PLEX_ROOT}/appdata/sonarr:/config"
       - *volume-data
 
   chaptarr:
@@ -154,7 +149,7 @@ services:
       <<: *common-env
       UMASK: "002"
     volumes:
-      - ${PLEX_ROOT}/appdata/chaptarr:/config
+      - "${PLEX_ROOT}/appdata/chaptarr:/config"
       - *volume-data
 
   sabnzbd:
@@ -164,10 +159,9 @@ services:
     environment:
       <<: *common-env
     volumes:
-      - ${PLEX_ROOT}/appdata/sabnzbd:/config
+      - "${PLEX_ROOT}/appdata/sabnzbd:/config"
       - *volume-data
 
-  # Soulseek client; credentials in .secrets/slskd.env
   slskd:
     <<: *behind-gluetun
     image: slskd/slskd:0.25.1
@@ -183,11 +177,10 @@ services:
       SLSKD_SHARED_DIR: /data/media/music
       SLSKD_SLSK_LISTEN_PORT: "50300"
     volumes:
-      - ${PLEX_ROOT}/appdata/slskd:/app
+      - "${PLEX_ROOT}/appdata/slskd:/app"
       - *volume-data
 
-  # Lidarr wanted → slskd download → Lidarr import
-  # Config: ${PLEX_ROOT}/appdata/soularr/config.ini
+  # Lidarr wanted -> slskd download -> Lidarr import (config at ${PLEX_ROOT}/appdata/soularr/config.ini)
   soularr:
     <<: *behind-gluetun
     image: mrusse08/soularr:v1.1.0
@@ -204,9 +197,6 @@ services:
       <<: *timezone
       SCRIPT_INTERVAL: "300"
     volumes:
-      # Config at /data; nest-mount downloads so Soularr and Lidarr share
-      # the same path (/data/downloads/...) for import scans.
-       - ${PLEX_ROOT}/appdata/soularr:/data
-       - ${PLEX_ROOT}/data/downloads:/data/downloads
-
-
+      # Nest-mount downloads so Soularr and Lidarr see identical paths (/data/downloads/...)
+      - "${PLEX_ROOT}/appdata/soularr:/data"
+      - "${PLEX_ROOT}/data/downloads:/data/downloads"
